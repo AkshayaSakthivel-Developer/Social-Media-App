@@ -1,0 +1,53 @@
+### 1. SIGNUP
+POST http://localhost:5000/api/auth/signup
+Content-Type: application/json
+
+{
+  "username": "Akshaya",
+  "email": "akshaya@gmail.com",
+  "password": "123456"
+}
+
+
+### 2. LOGIN
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "akshaya@gmail.com",
+  "password": "123456"
+}
+
+
+### 3. ENABLE 2FA
+POST http://localhost:5000/api/auth/enable-2fa
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{}
+
+
+### 4. VERIFY 2FA
+POST http://localhost:5000/api/auth/verify-2fa
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{
+  "token": "123456"
+}
+
+
+### 5. CREATE SECOND USER
+POST http://localhost:5000/api/auth/signup
+Content-Type: application/json
+
+{
+  "username": "Sandhiya",
+  "email": "sandhiya@gmail.com",
+  "password": "123456"
+}
+
+
+### 6. SEARCH USER
+GET http://localhost:5000/api/users/search?keyword=testuser
+Authorization: Bearer YOUR_TOKEN_HERE
