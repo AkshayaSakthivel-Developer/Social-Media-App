@@ -1,37 +1,77 @@
+
 const asyncHandler = require("express-async-handler");
 const User = require("../models/User");
 
+// ===============================
 // 1. GET PROFILE
+// ===============================
 const getUserProfile = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user._id).populate(
-    "followers following"
-  );
+  const user = await User.findById(req.user._id)
+    .select("-password -twoFactorAuthSecret")
+    .populate("followers", "username profilePicture")
+    .populate("following", "username profilePicture");
 
-  if (user) {
-    res.json(user);
-  } else {
+  if (!user) {
     res.status(404);
-    throw new Error("User is not found");
+    throw new Error("User not found");
   }
+
+  res.json(user);
 });
 
+// ===============================
 // 2. UPDATE PROFILE
+// ===============================
 const updateUserProfile = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
 
   if (!user) {
     res.status(404);
-    throw new Error("User is not found");
+    throw new Error("User not found");
   }
 
-  user.username = req.body.username || user.username;
-  user.email = req.body.email || user.email;
+  const { username, email, password } = req.body;
 
-  if (req.body.password) {
-    user.password = req.body.password;
+  // Update username
+  if (typeof username === "string" && username.trim()) {
+    const newUsername = username.trim();
+
+    const usernameExists = await User.findOne({
+      username: newUsername,
+      _id: { $ne: user._id },
+    });
+
+    if (usernameExists) {
+      res.status(400);
+      throw new Error("Username already exists");
+    }
+
+    user.username = newUsername;
   }
 
-  // Profile picture upload
+  // Update email
+  if (typeof email === "string" && email.trim()) {
+    const newEmail = email.trim().toLowerCase();
+
+    const emailExists = await User.findOne({
+      email: newEmail,
+      _id: { $ne: user._id },
+    });
+
+    if (emailExists) {
+      res.status(400);
+      throw new Error("Email already exists");
+    }
+
+    user.email = newEmail;
+  }
+
+  // Update password
+  if (password) {
+    user.password = password;
+  }
+
+  // Update profile picture
   if (req.file) {
     user.profilePicture = `/uploads/${req.file.filename}`;
   }
@@ -49,26 +89,38 @@ const updateUserProfile = asyncHandler(async (req, res) => {
   });
 });
 
+// ===============================
 // 3. SEARCH USERS
+// ===============================
 const searchUsers = asyncHandler(async (req, res) => {
-  const keyword = req.query.keyword
-    ? {
-        username: {
-          $regex: req.query.keyword,
-          $options: "i",
-        },
-      }
-    : {};
+  const keyword = req.query.keyword?.trim();
 
-  const users = await User.find({
-    ...keyword,
+  const query = {
     _id: { $ne: req.user._id },
-  }).select("-password -twoFactorAuthSecret");
+  };
+
+  if (keyword) {
+    const escapedKeyword = keyword.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      "\\$&"
+    );
+
+    query.username = {
+      $regex: escapedKeyword,
+      $options: "i",
+    };
+  }
+
+  const users = await User.find(query)
+    .select("-password -twoFactorAuthSecret")
+    .limit(50);
 
   res.json(users);
 });
 
+// ===============================
 // 4. FOLLOW USER
+// ===============================
 const followUser = asyncHandler(async (req, res) => {
   const userToFollow = await User.findById(req.params.id);
   const currentUser = await User.findById(req.user._id);
@@ -79,15 +131,12 @@ const followUser = asyncHandler(async (req, res) => {
   }
 
   // Cannot follow yourself
-  if (
-    userToFollow._id.toString() ===
-    currentUser._id.toString()
-  ) {
+  if (userToFollow._id.equals(currentUser._id)) {
     res.status(400);
     throw new Error("You cannot follow yourself");
   }
 
-  // Check already following
+  // Check existing follow
   const alreadyFollowing = currentUser.following.some(
     (id) => id.toString() === userToFollow._id.toString()
   );
@@ -95,13 +144,12 @@ const followUser = asyncHandler(async (req, res) => {
   if (alreadyFollowing) {
     return res.json({
       message: "Already following this user",
+      followingCount: currentUser.following.length,
+      followersCount: userToFollow.followers.length,
     });
   }
 
-  // Add to following
   currentUser.following.push(userToFollow._id);
-
-  // Add to followers
   userToFollow.followers.push(currentUser._id);
 
   await currentUser.save();
@@ -114,7 +162,9 @@ const followUser = asyncHandler(async (req, res) => {
   });
 });
 
+// ===============================
 // 5. UNFOLLOW USER
+// ===============================
 const unfollowUser = asyncHandler(async (req, res) => {
   const userToUnfollow = await User.findById(req.params.id);
   const currentUser = await User.findById(req.user._id);
@@ -131,22 +181,18 @@ const unfollowUser = asyncHandler(async (req, res) => {
   if (!isFollowing) {
     return res.json({
       message: "You are not following this user",
+      followingCount: currentUser.following.length,
+      followersCount: userToUnfollow.followers.length,
     });
   }
 
-  // Remove from following
-  currentUser.following =
-    currentUser.following.filter(
-      (id) =>
-        id.toString() !== userToUnfollow._id.toString()
-    );
+  currentUser.following = currentUser.following.filter(
+    (id) => id.toString() !== userToUnfollow._id.toString()
+  );
 
-  // Remove from followers
-  userToUnfollow.followers =
-    userToUnfollow.followers.filter(
-      (id) =>
-        id.toString() !== currentUser._id.toString()
-    );
+  userToUnfollow.followers = userToUnfollow.followers.filter(
+    (id) => id.toString() !== currentUser._id.toString()
+  );
 
   await currentUser.save();
   await userToUnfollow.save();
@@ -158,6 +204,9 @@ const unfollowUser = asyncHandler(async (req, res) => {
   });
 });
 
+// ===============================
+// EXPORTS
+// ===============================
 module.exports = {
   getUserProfile,
   updateUserProfile,

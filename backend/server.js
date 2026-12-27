@@ -1,5 +1,5 @@
+require("dotenv").config();
 const express = require("express");
-const dotenv = require("dotenv");
 const cors = require("cors");
 const connectDB = require("./config/db");
 
@@ -12,8 +12,10 @@ const path = require("path");
 const http = require("http");
 const { Server } = require("socket.io");
 
-dotenv.config();
-connectDB();
+
+connectDB().catch((error) => {
+  console.error("Database connection failed:", error.message);
+});
 
 const app = express();
 

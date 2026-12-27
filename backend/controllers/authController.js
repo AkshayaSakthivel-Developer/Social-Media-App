@@ -1,3 +1,4 @@
+
 const User = require("../models/User");
 const generateToken = require("../utils/generateToken");
 const {
@@ -12,16 +13,21 @@ exports.signup = async (req, res) => {
   try {
     const { username, email, password } = req.body;
 
-    // Check required fields
-    if (!username || !email || !password) {
+    if (
+      !username?.trim() ||
+      !email?.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         message: "Please provide username, email and password",
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     // Check existing email
     const userExistsEmail = await User.findOne({
-      email: email.toLowerCase(),
+      email: normalizedEmail,
     });
 
     if (userExistsEmail) {
@@ -32,7 +38,7 @@ exports.signup = async (req, res) => {
 
     // Check existing username
     const userExistsUsername = await User.findOne({
-      username,
+      username: username.trim(),
     });
 
     if (userExistsUsername) {
@@ -43,12 +49,11 @@ exports.signup = async (req, res) => {
 
     // Create user
     const user = await User.create({
-      username,
-      email: email.toLowerCase(),
+      username: username.trim(),
+      email: normalizedEmail,
       password,
     });
 
-    // Send response
     res.status(201).json({
       _id: user._id,
       username: user.username,
@@ -59,7 +64,7 @@ exports.signup = async (req, res) => {
     console.error("Signup Error:", error);
 
     res.status(500).json({
-      message: error.message,
+      message: "Signup failed. Please try again.",
     });
   }
 };
@@ -71,8 +76,7 @@ exports.login = async (req, res) => {
   try {
     const { email, password, token } = req.body;
 
-    // Check required fields
-    if (!email || !password) {
+    if (!email?.trim() || !password) {
       return res.status(400).json({
         message: "Please provide email and password",
       });
@@ -80,16 +84,16 @@ exports.login = async (req, res) => {
 
     // Find user
     const user = await User.findOne({
-      email: email.toLowerCase(),
+      email: email.trim().toLowerCase(),
     });
 
-    // Check user and password
     if (!user) {
       return res.status(401).json({
         message: "Invalid Credentials",
       });
     }
 
+    // Verify password
     const passwordMatch = await user.matchPassword(password);
 
     if (!passwordMatch) {
@@ -98,19 +102,25 @@ exports.login = async (req, res) => {
       });
     }
 
-    // ===============================
-    // 2FA CHECK
-    // ===============================
+    // Two-Factor Authentication
     if (user.twoFactorAuth === true) {
-      if (!token) {
+      const otp = String(token || "").trim();
+
+      if (!/^\d{6}$/.test(otp)) {
         return res.status(401).json({
-          message: "Two-factor authentication token is required",
+          message: "Please provide a valid 6-digit 2FA token",
+        });
+      }
+
+      if (!user.twoFactorAuthSecret) {
+        return res.status(401).json({
+          message: "Two-factor authentication is not configured properly",
         });
       }
 
       const isValidToken = verifyToken(
         user.twoFactorAuthSecret,
-        token
+        otp
       );
 
       if (!isValidToken) {
@@ -120,7 +130,7 @@ exports.login = async (req, res) => {
       }
     }
 
-    // Successful login
+    // Login successful
     res.status(200).json({
       _id: user._id,
       username: user.username,
@@ -131,7 +141,7 @@ exports.login = async (req, res) => {
     console.error("Login Error:", error);
 
     res.status(500).json({
-      message: error.message,
+      message: "Login failed. Please try again.",
     });
   }
 };
@@ -149,10 +159,14 @@ exports.enableTwoFactorAuth = async (req, res) => {
       });
     }
 
-    // Generate secret
+    // Generate new 2FA secret
     const secret = generateSecret();
 
-    // Save secret temporarily
+    if (!secret.base32 || !secret.otpauth_url) {
+      throw new Error("Unable to generate 2FA secret");
+    }
+
+    // Save secret
     user.twoFactorAuthSecret = secret.base32;
 
     await user.save();
@@ -166,7 +180,7 @@ exports.enableTwoFactorAuth = async (req, res) => {
     console.error("Enable 2FA Error:", error);
 
     res.status(500).json({
-      message: error.message,
+      message: "Unable to enable two-factor authentication",
     });
   }
 };
@@ -178,9 +192,11 @@ exports.verifyAndEnable2FA = async (req, res) => {
   try {
     const { token } = req.body;
 
-    if (!token) {
+    const otp = String(token || "").trim();
+
+    if (!/^\d{6}$/.test(otp)) {
       return res.status(400).json({
-        message: "2FA token is required",
+        message: "Please enter a valid 6-digit OTP",
       });
     }
 
@@ -198,10 +214,10 @@ exports.verifyAndEnable2FA = async (req, res) => {
       });
     }
 
-    // Verify authenticator token
+    // Verify OTP
     const isValid = verifyToken(
       user.twoFactorAuthSecret,
-      token
+      otp
     );
 
     if (!isValid) {
@@ -222,7 +238,7 @@ exports.verifyAndEnable2FA = async (req, res) => {
     console.error("Verify 2FA Error:", error);
 
     res.status(500).json({
-      message: error.message,
+      message: "Unable to verify two-factor authentication",
     });
   }
 };
@@ -240,7 +256,7 @@ exports.disableTwoFactorAuth = async (req, res) => {
       });
     }
 
-    // Disable 2FA
+    // Disable 2FA and clear secret
     user.twoFactorAuth = false;
     user.twoFactorAuthSecret = null;
 
@@ -253,7 +269,7 @@ exports.disableTwoFactorAuth = async (req, res) => {
     console.error("Disable 2FA Error:", error);
 
     res.status(500).json({
-      message: error.message,
+      message: "Unable to disable two-factor authentication",
     });
   }
 };
