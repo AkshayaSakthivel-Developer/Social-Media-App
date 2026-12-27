@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { Row, Col, Button } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
@@ -7,6 +8,7 @@ import PostForm from "../components/Posts/PostForm";
 import PostList from "../components/Posts/PostList";
 import Loader from "../components/Loader";
 import Message from "../components/Message";
+import API_BASE_URL from "../config/api";
 
 function Home() {
     const navigate = useNavigate();
@@ -31,7 +33,7 @@ function Home() {
             };
 
             const { data } = await axios.get(
-                "http://localhost:5000/api/posts",
+                `${API_BASE_URL}/api/posts`,
                 config
             );
 

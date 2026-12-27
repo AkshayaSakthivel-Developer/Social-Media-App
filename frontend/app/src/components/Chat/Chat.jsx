@@ -1,282 +1,405 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Container, Form, Button, Card } from "react-bootstrap";
-import { useParams } from "react-router-dom";
-import io from "socket.io-client";
+
+import React, { useState } from "react";
+import { Form, Button, Container, Row, Col } from "react-bootstrap";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
+import API_BASE_URL from "../../config/api";
 
-import Loader from "../Loader";
-import Message from "../Message";
+function Signup() {
+  const navigate = useNavigate();
+  const location = useLocation();
 
-const ENDPOINT = "http://localhost:5000";
+  const redirect =
+    new URLSearchParams(location.search).get("redirect") || "/";
 
-let socket;
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
-function Chat() {
-    const { chatId } = useParams();
-    <Button
-    type="submit"
-    variant="primary"
-    disabled={!chatId}
->
-    Send
-</Button>
+  const [formValues, setFormValues] = useState({
+    username: "",
+    email: "",
+    password: "",
+    confirmpassword: "",
+    termsAccepted: false,
+  });
 
-    const [messages, setMessages] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
-    const [messageContent, setMessageContent] = useState("");
+  const [formErrors, setFormErrors] = useState({
+    username: "",
+    email: "",
+    password: "",
+    confirmpassword: "",
+    termsAccepted: "",
+  });
 
-    const userInfo = JSON.parse(
-        localStorage.getItem("userInfo") || "null"
-    );
+  // Validate individual field
+  const validateField = (name, value, values = formValues) => {
+    let fieldError = "";
 
-    const scrollRef = useRef();
+    if (name === "username") {
+      if (!value.trim()) {
+        fieldError = "Username is required";
+      } else if (value.trim().length < 3) {
+        fieldError = "Username must be at least 3 characters";
+      }
+    }
 
-    const handleClose = () => {
-        setError(null);
+    if (name === "email") {
+      if (!value.trim()) {
+        fieldError = "Email is required";
+      } else if (!/\S+@\S+\.\S+/.test(value)) {
+        fieldError = "Email is invalid";
+      }
+    }
+
+    if (name === "password") {
+      if (!value) {
+        fieldError = "Password is required";
+      } else if (value.length < 6) {
+        fieldError = "Password must be at least 6 characters";
+      }
+    }
+
+    if (name === "confirmpassword") {
+      if (!value) {
+        fieldError = "Confirm password is required";
+      } else if (value !== values.password) {
+        fieldError = "Passwords do not match";
+      }
+    }
+
+    if (name === "termsAccepted") {
+      if (!value) {
+        fieldError = "Please accept the terms and conditions";
+      }
+    }
+
+    return fieldError;
+  };
+
+  // Handle input changes
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+
+    const newValue = type === "checkbox" ? checked : value;
+
+    const updatedValues = {
+      ...formValues,
+      [name]: newValue,
     };
 
-    // Fetch messages
-    const fetchMessages = async () => {
-        try {
-            setLoading(true);
-            setError(null);
+    setFormValues(updatedValues);
 
-            if (!chatId) {
-                setError("Chat ID is missing.");
-                setLoading(false);
-                return;
-            }
+    const fieldError = validateField(name, newValue, updatedValues);
 
-            if (!userInfo?.token) {
-                setError("Please login first.");
-                setLoading(false);
-                return;
-            }
+    setFormErrors((prev) => ({
+      ...prev,
+      [name]: fieldError,
+    }));
 
-            const config = {
-                headers: {
-                    Authorization: `Bearer ${userInfo.token}`,
-                },
-            };
+    // Re-check confirm password when password changes
+    if (name === "password") {
+      const confirmError = validateField(
+        "confirmpassword",
+        updatedValues.confirmpassword,
+        updatedValues
+      );
 
-            const { data } = await axios.get(
-                `http://localhost:5000/api/chat/${chatId}`,
-                config
-            );
+      setFormErrors((prev) => ({
+        ...prev,
+        password: fieldError,
+        confirmpassword: confirmError,
+      }));
+    }
 
-            setMessages(data);
-            setLoading(false);
+    setMessage("");
+    setError("");
+  };
 
-            // Join this chat room
-            if (socket) {
-                socket.emit("joinChat", chatId);
-            }
-        } catch (err) {
-            setLoading(false);
+  // Get Bootstrap validation class
+  const getValidationClass = (name) => {
+    const value = formValues[name];
 
-            setError(
-                err.response?.data?.message ||
-                err.message
-            );
-        }
-    };
+    if (value === "" || value === false) {
+      return "";
+    }
 
-    // Connect socket and fetch messages
-    useEffect(() => {
-        if (!chatId || !userInfo?.token) {
-            return;
-        }
+    return formErrors[name] ? "is-invalid" : "is-valid";
+  };
 
-        socket = io(ENDPOINT);
+  // Validate complete form
+  const isFormValid = () => {
+    const errors = {};
 
-        fetchMessages();
+    Object.keys(formValues).forEach((name) => {
+      errors[name] = validateField(
+        name,
+        formValues[name],
+        formValues
+      );
+    });
 
-        return () => {
-            if (socket) {
-                socket.disconnect();
-            }
-        };
-    }, [chatId]);
-
-    // Receive new messages
-    useEffect(() => {
-        if (!socket) {
-            return;
-        }
-
-        const messageReceived = (newMessage) => {
-            if (
-                newMessage.chatId === chatId ||
-                newMessage.chat?._id === chatId
-            ) {
-                setMessages((prevMessages) => [
-                    ...prevMessages,
-                    newMessage,
-                ]);
-            }
-        };
-
-        socket.on(
-            "receiveMessage",
-            messageReceived
-        );
-
-        return () => {
-            socket.off(
-                "receiveMessage",
-                messageReceived
-            );
-        };
-    }, [chatId]);
-
-    // Auto scroll
-    useEffect(() => {
-        scrollRef.current?.scrollIntoView({
-            behavior: "smooth",
-        });
-    }, [messages]);
-
-    // Send message
-    const submitHandler = async (e) => {
-        e.preventDefault();
-
-        if (!messageContent.trim()) {
-            return;
-        }
-
-        if (!chatId) {
-            setError("Chat ID is missing.");
-            return;
-        }
-
-        try {
-            const config = {
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${userInfo.token}`,
-                },
-            };
-
-            const { data } = await axios.post(
-                `http://localhost:5000/api/chat/${chatId}/message`,
-                {
-                    content: messageContent.trim(),
-                },
-                config
-            );
-
-            const newMessage = data.messages
-                ? data.messages[data.messages.length - 1]
-                : data;
-
-            setMessages((prevMessages) => [
-                ...prevMessages,
-                newMessage,
-            ]);
-
-            socket.emit("sendMessage", {
-                chatId: chatId,
-                ...newMessage,
-            });
-
-            setMessageContent("");
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                err.message
-            );
-        }
-    };
+    setFormErrors((prev) => ({
+      ...prev,
+      ...errors,
+    }));
 
     return (
-        <Container className="mt-3">
-            <h4>Chat</h4>
-
-            {loading && <Loader />}
-
-            {error && (
-                <Message
-                    variant="danger"
-                    onClose={handleClose}
-                >
-                    {error}
-                </Message>
-            )}
-
-            <Card
-                style={{
-                    height: "70vh",
-                    overflowY: "auto",
-                }}
-                className="p-3 mb-3"
-            >
-                {messages.length > 0 ? (
-                    messages.map((m) => {
-                        const senderId =
-                            m.sender?._id ||
-                            m.sender;
-
-                        const isMyMessage =
-                            senderId === userInfo?._id;
-
-                        return (
-                            <div
-                                key={m._id}
-                                className={`mb-2 p-2 rounded ${
-                                    isMyMessage
-                                        ? "bg-primary text-white ms-auto"
-                                        : "bg-light"
-                                }`}
-                                style={{
-                                    maxWidth: "60%",
-                                    width: "fit-content",
-                                    marginLeft: isMyMessage
-                                        ? "auto"
-                                        : "0",
-                                }}
-                            >
-                                <small>
-                                    {m.sender?.username || "User"}:
-                                </small>{" "}
-                                {m.content}
-                            </div>
-                        );
-                    })
-                ) : (
-                    !loading && (
-                        <p className="text-muted">
-                            No messages yet. Start chatting!
-                        </p>
-                    )
-                )}
-
-                <div ref={scrollRef}></div>
-            </Card>
-
-            <Form
-                onSubmit={submitHandler}
-                className="d-flex gap-2"
-            >
-                <Form.Control
-                    type="text"
-                    placeholder="Type a message..."
-                    value={messageContent}
-                    onChange={(e) =>
-                        setMessageContent(e.target.value)
-                    }
-                />
-
-                <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={!chatId}
-                >
-                    Send
-                </Button>
-            </Form>
-        </Container>
+      formValues.username.trim() !== "" &&
+      formValues.email.trim() !== "" &&
+      formValues.password !== "" &&
+      formValues.confirmpassword !== "" &&
+      formValues.password === formValues.confirmpassword &&
+      formValues.termsAccepted === true &&
+      Object.values(errors).every((err) => err === "")
     );
+  };
+
+  // Submit signup form
+  const submitHandler = async (e) => {
+    e.preventDefault();
+
+    setMessage("");
+    setError("");
+
+    if (!isFormValid()) {
+      setMessage("Please fill out the form correctly.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const signupData = {
+        username: formValues.username.trim(),
+        email: formValues.email.trim(),
+        password: formValues.password,
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}/api/auth/signup`,
+        signupData,
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      console.log("Signup response:", response.data);
+
+      // Save user information if backend returns it
+      if (response.data) {
+        localStorage.setItem(
+          "userInfo",
+          JSON.stringify(response.data)
+        );
+      }
+
+      setMessage("Signup successful!");
+
+      // Clear form
+      setFormValues({
+        username: "",
+        email: "",
+        password: "",
+        confirmpassword: "",
+        termsAccepted: false,
+      });
+
+      setFormErrors({
+        username: "",
+        email: "",
+        password: "",
+        confirmpassword: "",
+        termsAccepted: "",
+      });
+
+      // Redirect after successful signup
+      setTimeout(() => {
+        navigate(redirect);
+      }, 1000);
+
+    } catch (err) {
+      console.error("Signup Error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          "Signup failed. Please try again."
+      );
+
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Container>
+      <Row className="justify-content-md-center mt-4">
+        <Col xs={12} md={6}>
+          <h3 className="text-center my-4">
+            Signup Here
+          </h3>
+
+          {message && (
+            <div className="alert alert-danger">
+              {message}
+            </div>
+          )}
+
+          {error && (
+            <div className="alert alert-danger">
+              {error}
+            </div>
+          )}
+
+          {loading && (
+            <p className="text-center">
+              Signing up...
+            </p>
+          )}
+
+          <Form onSubmit={submitHandler} noValidate>
+            {/* Username */}
+            <Form.Group className="mb-3">
+              <Form.Label>Username</Form.Label>
+
+              <Form.Control
+                id="username"
+                type="text"
+                name="username"
+                value={formValues.username}
+                onChange={handleChange}
+                className={getValidationClass("username")}
+              />
+
+              {formErrors.username && (
+                <div className="text-danger mt-1">
+                  {formErrors.username}
+                </div>
+              )}
+            </Form.Group>
+
+            {/* Email */}
+            <Form.Group className="mb-3">
+              <Form.Label>Email</Form.Label>
+
+              <Form.Control
+                id="email"
+                type="email"
+                name="email"
+                value={formValues.email}
+                onChange={handleChange}
+                className={getValidationClass("email")}
+              />
+
+              {formErrors.email && (
+                <div className="text-danger mt-1">
+                  {formErrors.email}
+                </div>
+              )}
+            </Form.Group>
+
+            {/* Password */}
+            <Form.Group className="mb-3">
+              <Form.Label>
+                Password{" "}
+                <i
+                  className={
+                    showPassword
+                      ? "fa fa-eye"
+                      : "fa fa-eye-slash"
+                  }
+                  onClick={() =>
+                    setShowPassword(!showPassword)
+                  }
+                  style={{
+                    cursor: "pointer",
+                    marginLeft: "5px",
+                  }}
+                ></i>
+              </Form.Label>
+
+              <Form.Control
+                id="password"
+                type={showPassword ? "text" : "password"}
+                name="password"
+                value={formValues.password}
+                onChange={handleChange}
+                className={getValidationClass("password")}
+              />
+
+              {formErrors.password && (
+                <div className="text-danger mt-1">
+                  {formErrors.password}
+                </div>
+              )}
+            </Form.Group>
+
+            {/* Confirm Password */}
+            <Form.Group className="mb-3">
+              <Form.Label>
+                Confirm Password
+              </Form.Label>
+
+              <Form.Control
+                id="confirmpassword"
+                type={showPassword ? "text" : "password"}
+                name="confirmpassword"
+                value={formValues.confirmpassword}
+                onChange={handleChange}
+                className={getValidationClass("confirmpassword")}
+              />
+
+              {formErrors.confirmpassword && (
+                <div className="text-danger mt-1">
+                  {formErrors.confirmpassword}
+                </div>
+              )}
+            </Form.Group>
+
+            {/* Terms */}
+            <Form.Group className="mb-3">
+              <Form.Check
+                type="checkbox"
+                id="termsAccepted"
+                name="termsAccepted"
+                label="Agree to terms and conditions"
+                checked={formValues.termsAccepted}
+                onChange={handleChange}
+              />
+
+              {formErrors.termsAccepted && (
+                <div className="text-danger mt-1">
+                  {formErrors.termsAccepted}
+                </div>
+              )}
+            </Form.Group>
+
+            {/* Signup Button */}
+            <Button
+              type="submit"
+              variant="success"
+              disabled={loading}
+            >
+              {loading ? "Signing up..." : "Signup"}
+            </Button>
+          </Form>
+
+          <Row className="py-3">
+            <Col>
+              Already User?{" "}
+              <Link to="/login">
+                Login
+              </Link>
+            </Col>
+          </Row>
+        </Col>
+      </Row>
+    </Container>
+  );
 }
 
-export default Chat;
+export default Signup;

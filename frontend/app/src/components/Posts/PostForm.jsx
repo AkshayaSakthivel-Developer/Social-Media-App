@@ -1,9 +1,11 @@
+
 import React, { useState } from "react";
 import { Form, Button } from "react-bootstrap";
 import axios from "axios";
 
 import Loader from "../Loader";
 import Message from "../Message";
+import API_BASE_URL from "../../config/api";
 
 import "bootstrap-icons/font/bootstrap-icons.css";
 
@@ -45,7 +47,6 @@ function PostForm({ fetchPosts }) {
 
             if (!userInfo.token) {
                 setError("Please login to create a post.");
-                setLoading(false);
                 return;
             }
 
@@ -56,7 +57,7 @@ function PostForm({ fetchPosts }) {
             };
 
             await axios.post(
-                "http://localhost:5000/api/posts",
+                `${API_BASE_URL}/api/posts`,
                 formData,
                 config
             );
@@ -94,11 +95,9 @@ function PostForm({ fetchPosts }) {
     return (
         <>
             {/* LOADER */}
-
             {loading && <Loader />}
 
             {/* ERROR MESSAGE */}
-
             {error && (
                 <Message
                     variant="danger"
@@ -110,7 +109,6 @@ function PostForm({ fetchPosts }) {
             )}
 
             {/* SUCCESS MESSAGE */}
-
             {message && (
                 <Message
                     variant="success"
@@ -122,13 +120,9 @@ function PostForm({ fetchPosts }) {
             )}
 
             {/* POST FORM */}
-
             <Form onSubmit={submitHandler}>
 
-                {/* ============================= */}
                 {/* CONTENT */}
-                {/* ============================= */}
-
                 <Form.Group
                     controlId="content"
                     className="mb-3"
@@ -144,13 +138,8 @@ function PostForm({ fetchPosts }) {
                     />
                 </Form.Group>
 
-                {/* ============================= */}
                 {/* IMAGE */}
-                {/* ============================= */}
-
-                <Form.Group
-                    className="mb-2"
-                >
+                <Form.Group className="mb-2">
                     <Form.Control
                         id="postImage"
                         type="file"
@@ -161,10 +150,7 @@ function PostForm({ fetchPosts }) {
                     />
                 </Form.Group>
 
-                {/* ============================= */}
                 {/* POST BUTTON */}
-                {/* ============================= */}
-
                 <Button
                     type="submit"
                     variant="primary"
@@ -173,9 +159,7 @@ function PostForm({ fetchPosts }) {
                 >
                     <i className="bi bi-send-fill me-1"></i>
 
-                    {loading
-                        ? "Posting..."
-                        : "Post"}
+                    {loading ? "Posting..." : "Post"}
                 </Button>
 
             </Form>

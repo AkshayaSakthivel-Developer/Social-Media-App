@@ -1,10 +1,18 @@
+
 import React, { useState } from "react";
-import { Container, Form, Button, Card, ListGroup } from "react-bootstrap";
+import {
+    Container,
+    Form,
+    Button,
+    Card,
+    ListGroup,
+} from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
 import Loader from "../components/Loader";
 import Message from "../components/Message";
+import API_BASE_URL from "../config/api";
 
 function Users() {
     const navigate = useNavigate();
@@ -46,7 +54,7 @@ function Users() {
             };
 
             const { data } = await axios.get(
-                `http://localhost:5000/api/users/search?keyword=${encodeURIComponent(
+                `${API_BASE_URL}/api/users/search?keyword=${encodeURIComponent(
                     keyword.trim()
                 )}`,
                 config
@@ -71,6 +79,11 @@ function Users() {
     // ==============================
 
     const startChat = async (userId) => {
+        if (!userInfo?.token) {
+            navigate("/login");
+            return;
+        }
+
         try {
             setError("");
 
@@ -82,7 +95,7 @@ function Users() {
             };
 
             const { data } = await axios.post(
-                "http://localhost:5000/api/chat",
+                `${API_BASE_URL}/api/chat`,
                 {
                     userId: userId,
                 },
@@ -129,8 +142,9 @@ function Users() {
                 <Button
                     type="submit"
                     variant="primary"
+                    disabled={loading}
                 >
-                    Search
+                    {loading ? "Searching..." : "Search"}
                 </Button>
             </Form>
 

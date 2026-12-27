@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import {
   Container,
@@ -18,60 +19,62 @@ import "bootstrap-icons/font/bootstrap-icons.css";
 import Loader from "../components/Loader";
 import Message from "../components/Message";
 import PostList from "../components/Posts/PostList";
+import API_BASE_URL from "../config/api";
 
 function Profile() {
   const navigate = useNavigate();
 
-  // ==============================
-  // USER
-  // ==============================
-
   const [user, setUser] = useState({});
 
-  // ==============================
   // 2FA
-  // ==============================
-
   const [qrCode, setQrCode] = useState("");
-  const [secret, setSecret] = useState("");
   const [token, setToken] = useState("");
 
+  // Loading
   const [loading, setLoading] = useState(false);
   const [verifyLoading, setVerifyLoading] = useState(false);
 
-  // ==============================
-  // PROFILE PICTURE
-  // ==============================
-
+  // Profile picture
   const [selectedFile, setSelectedFile] = useState(null);
 
-  // ==============================
-  // MESSAGE
-  // ==============================
-
+  // Messages
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  // ==============================
-  // SEARCH
-  // ==============================
-
+  // Search
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searched, setSearched] = useState(false);
 
-  // ==============================
-  // YOUR POSTS
-  // ==============================
-
+  // Posts
   const [myPosts, setMyPosts] = useState([]);
   const [postsLoading, setPostsLoading] = useState(false);
 
-  // ==============================
-  // GET USER
-  // ==============================
+  // Build profile image URL
+  const getImageUrl = (imagePath) => {
+    if (!imagePath) {
+      return "https://via.placeholder.com/100";
+    }
 
+    if (
+      imagePath.startsWith("http://") ||
+      imagePath.startsWith("https://")
+    ) {
+      return imagePath;
+    }
+
+    return `${API_BASE_URL}${imagePath}`;
+  };
+
+  // Authentication config
+  const getAuthConfig = () => ({
+    headers: {
+      Authorization: `Bearer ${user.token}`,
+    },
+  });
+
+  // Get user
   useEffect(() => {
     const userInfo = localStorage.getItem("userInfo");
 
@@ -90,29 +93,19 @@ function Profile() {
     }
   }, [navigate]);
 
-  // ==============================
-  // GET MY POSTS
-  // ==============================
-
+  // Get my posts
   const fetchMyPosts = async () => {
     try {
       setPostsLoading(true);
       setError("");
 
       if (!user.token) {
-        setPostsLoading(false);
         return;
       }
 
-      const config = {
-        headers: {
-          Authorization: `Bearer ${user.token}`,
-        },
-      };
-
       const { data } = await axios.get(
-        "http://localhost:5000/api/posts",
-        config
+        `${API_BASE_URL}/api/posts`,
+        getAuthConfig()
       );
 
       const ownPosts = Array.isArray(data)
@@ -136,34 +129,23 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // FETCH POSTS
-  // ==============================
-
   useEffect(() => {
     if (user.token) {
       fetchMyPosts();
     }
   }, [user.token]);
 
-  // ==============================
-  // ENABLE 2FA
-  // ==============================
-
+  // Enable 2FA
   const enable2FA = async () => {
     try {
       setLoading(true);
       setError("");
       setMessage("");
-
       setQrCode("");
-      setSecret("");
       setToken("");
 
       if (!user.token) {
-        setError(
-          "Login token not found. Please login again."
-        );
+        setError("Please login again.");
         navigate("/login");
         return;
       }
@@ -176,12 +158,10 @@ function Profile() {
       };
 
       const { data } = await axios.post(
-        "http://localhost:5000/api/auth/enable-2fa",
+        `${API_BASE_URL}/api/auth/enable-2fa`,
         {},
         config
       );
-
-      setSecret(data.secret);
 
       if (data.otpauth_url) {
         const qrImage = await QRCode.toDataURL(
@@ -189,23 +169,16 @@ function Profile() {
         );
 
         setQrCode(qrImage);
+      } else {
+        setError("QR code information was not received.");
+        return;
       }
 
       setMessage(
         "Scan the QR code using Google Authenticator."
       );
 
-      const updatedUser = {
-        ...user,
-        twoFactorAuthSecret: data.secret,
-      };
-
-      setUser(updatedUser);
-
-      localStorage.setItem(
-        "userInfo",
-        JSON.stringify(updatedUser)
-      );
+      // Do not save the 2FA secret in localStorage.
     } catch (err) {
       console.error("Enable 2FA Error:", err);
 
@@ -218,10 +191,7 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // OTP
-  // ==============================
-
+  // OTP input
   const handleTokenChange = (e) => {
     const value = e.target.value
       .replace(/\D/g, "")
@@ -231,17 +201,12 @@ function Profile() {
     setError("");
   };
 
-  // ==============================
-  // VERIFY 2FA
-  // ==============================
-
+  // Verify 2FA
   const verify2FA = async (e) => {
     e.preventDefault();
 
     if (token.length !== 6) {
-      setError(
-        "Please enter a valid 6-digit OTP."
-      );
+      setError("Please enter a valid 6-digit OTP.");
       return;
     }
 
@@ -258,10 +223,8 @@ function Profile() {
       };
 
       const { data } = await axios.post(
-        "http://localhost:5000/api/auth/verify-2fa",
-        {
-          token: token,
-        },
+        `${API_BASE_URL}/api/auth/verify-2fa`,
+        { token },
         config
       );
 
@@ -284,7 +247,6 @@ function Profile() {
 
       setToken("");
       setQrCode("");
-      setSecret("");
     } catch (err) {
       console.error("Verify 2FA Error:", err);
 
@@ -297,10 +259,7 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // FILE SELECT
-  // ==============================
-
+  // Select profile picture
   const handleFileChange = (e) => {
     const file = e.target.files[0];
 
@@ -314,22 +273,15 @@ function Profile() {
     setMessage("");
   };
 
-  // ==============================
-  // UPLOAD PROFILE PICTURE
-  // ==============================
-
+  // Upload profile picture
   const uploadProfilePicture = async () => {
     if (!selectedFile) {
-      setError(
-        "Please select a profile picture."
-      );
+      setError("Please select a profile picture.");
       return;
     }
 
     if (!user.token) {
-      setError(
-        "Login token not found. Please login again."
-      );
+      setError("Please login again.");
       navigate("/login");
       return;
     }
@@ -352,7 +304,7 @@ function Profile() {
       };
 
       const { data } = await axios.post(
-        "http://localhost:5000/api/users/profile/upload",
+        `${API_BASE_URL}/api/users/profile/upload`,
         formData,
         config
       );
@@ -375,10 +327,7 @@ function Profile() {
 
       setSelectedFile(null);
     } catch (err) {
-      console.error(
-        "Profile Picture Upload Error:",
-        err
-      );
+      console.error("Profile Picture Upload Error:", err);
 
       setError(
         err.response?.data?.message ||
@@ -387,10 +336,7 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // SEARCH USERS
-  // ==============================
-
+  // Search users
   const searchUsers = async (e) => {
     e.preventDefault();
 
@@ -404,9 +350,7 @@ function Profile() {
     }
 
     if (!user.token) {
-      setError(
-        "Login token not found. Please login again."
-      );
+      setError("Please login again.");
       navigate("/login");
       return;
     }
@@ -418,17 +362,11 @@ function Profile() {
       setMessage("");
       setSearchResults([]);
 
-      const config = {
-        headers: {
-          Authorization: `Bearer ${user.token}`,
-        },
-      };
-
       const response = await axios.get(
-        `http://localhost:5000/api/users/search?keyword=${encodeURIComponent(
+        `${API_BASE_URL}/api/users/search?keyword=${encodeURIComponent(
           keyword
         )}`,
-        config
+        getAuthConfig()
       );
 
       if (Array.isArray(response.data)) {
@@ -437,10 +375,7 @@ function Profile() {
         setSearchResults([]);
       }
     } catch (err) {
-      console.error(
-        "Search Users Error:",
-        err
-      );
+      console.error("Search Users Error:", err);
 
       setSearchResults([]);
 
@@ -453,25 +388,36 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // FOLLOW USER
-  // ==============================
+  // Refresh current user profile
+  const refreshUserProfile = async () => {
+    const { data } = await axios.get(
+      `${API_BASE_URL}/api/users/profile`,
+      getAuthConfig()
+    );
 
+    const updatedUser = {
+      ...user,
+      ...data,
+    };
+
+    setUser(updatedUser);
+
+    localStorage.setItem(
+      "userInfo",
+      JSON.stringify(updatedUser)
+    );
+  };
+
+  // Follow user
   const followUser = async (userId) => {
     try {
       setError("");
       setMessage("");
 
-      const config = {
-        headers: {
-          Authorization: `Bearer ${user.token}`,
-        },
-      };
-
       const { data } = await axios.post(
-        `http://localhost:5000/api/users/follow/${userId}`,
+        `${API_BASE_URL}/api/users/follow/${userId}`,
         {},
-        config
+        getAuthConfig()
       );
 
       setMessage(
@@ -479,28 +425,9 @@ function Profile() {
           "User followed successfully!"
       );
 
-      const { data: profileData } =
-        await axios.get(
-          "http://localhost:5000/api/users/profile",
-          config
-        );
-
-      const updatedUser = {
-        ...user,
-        ...profileData,
-      };
-
-      setUser(updatedUser);
-
-      localStorage.setItem(
-        "userInfo",
-        JSON.stringify(updatedUser)
-      );
+      await refreshUserProfile();
     } catch (err) {
-      console.error(
-        "Follow User Error:",
-        err
-      );
+      console.error("Follow User Error:", err);
 
       setError(
         err.response?.data?.message ||
@@ -509,33 +436,22 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // UNFOLLOW USER
-  // ==============================
-
+  // Unfollow user
   const unfollowUser = async (userId) => {
     try {
       setError("");
       setMessage("");
 
       if (!user.token) {
-        setError(
-          "Login token not found. Please login again."
-        );
+        setError("Please login again.");
         navigate("/login");
         return;
       }
 
-      const config = {
-        headers: {
-          Authorization: `Bearer ${user.token}`,
-        },
-      };
-
       const { data } = await axios.post(
-        `http://localhost:5000/api/users/unfollow/${userId}`,
+        `${API_BASE_URL}/api/users/unfollow/${userId}`,
         {},
-        config
+        getAuthConfig()
       );
 
       setMessage(
@@ -543,28 +459,9 @@ function Profile() {
           "User unfollowed successfully!"
       );
 
-      const { data: profileData } =
-        await axios.get(
-          "http://localhost:5000/api/users/profile",
-          config
-        );
-
-      const updatedUser = {
-        ...user,
-        ...profileData,
-      };
-
-      setUser(updatedUser);
-
-      localStorage.setItem(
-        "userInfo",
-        JSON.stringify(updatedUser)
-      );
+      await refreshUserProfile();
     } catch (err) {
-      console.error(
-        "Unfollow User Error:",
-        err
-      );
+      console.error("Unfollow User Error:", err);
 
       setError(
         err.response?.data?.message ||
@@ -573,19 +470,14 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // CHAT
-  // ==============================
-
+  // Chat
   const chatHandler = async (userId) => {
     try {
       setLoading(true);
       setError("");
 
       if (!user.token) {
-        setError(
-          "Login token not found. Please login again."
-        );
+        setError("Please login again.");
         navigate("/login");
         return;
       }
@@ -598,10 +490,8 @@ function Profile() {
       };
 
       const { data } = await axios.post(
-        "http://localhost:5000/api/chat",
-        {
-          userId,
-        },
+        `${API_BASE_URL}/api/chat`,
+        { userId },
         config
       );
 
@@ -618,51 +508,28 @@ function Profile() {
     }
   };
 
-  // ==============================
-  // LOGOUT
-  // ==============================
-
+  // Logout
   const logoutHandler = () => {
     localStorage.removeItem("userInfo");
     navigate("/login");
   };
 
-  // ==============================
-  // PROFILE IMAGE
-  // ==============================
+  // Profile image
+  const profileImage = getImageUrl(
+    user.profilePicture
+  );
 
-  const profileImage = user.profilePicture
-    ? `http://localhost:5000${user.profilePicture}`
-    : "https://via.placeholder.com/100";
-
-  // ==============================
-  // FOLLOWERS / FOLLOWING
-  // ==============================
-
+  // Followers / Following
   const followers = user.followers || [];
   const following = user.following || [];
 
-  // ==============================
-  // RETURN
-  // ==============================
-
   return (
     <Container className="mt-4">
-
       <Row>
-
-        {/* ==============================
-            LEFT PROFILE
-        ============================== */}
-
+        {/* LEFT PROFILE */}
         <Col md={5} className="mb-4">
-
           <Card>
-
             <Card.Body>
-
-              {/* WELCOME */}
-
               <div
                 className="text-center mb-2"
                 style={{
@@ -677,9 +544,7 @@ function Profile() {
               </div>
 
               {/* PROFILE PICTURE */}
-
               <div className="text-center mb-2">
-
                 <Image
                   src={profileImage}
                   roundedCircle
@@ -694,23 +559,18 @@ function Profile() {
                       "https://via.placeholder.com/100";
                   }}
                 />
-
               </div>
 
-              {/* FILE */}
-
+              {/* FILE SELECT */}
               <Form className="mb-2">
-
                 <Form.Control
                   type="file"
                   accept="image/*"
                   onChange={handleFileChange}
                 />
-
               </Form>
 
               {/* UPLOAD */}
-
               <Button
                 variant="secondary"
                 size="sm"
@@ -723,12 +583,9 @@ function Profile() {
               </Button>
 
               {/* USERNAME */}
-
               <div
                 className="p-2"
-                style={{
-                  backgroundColor: "#edf2f2",
-                }}
+                style={{ backgroundColor: "#edf2f2" }}
               >
                 <strong>
                   <i className="bi bi-person-fill me-1"></i>
@@ -736,18 +593,14 @@ function Profile() {
                 </strong>
 
                 <span className="float-end">
-                  {user.username ||
-                    "Not available"}
+                  {user.username || "Not available"}
                 </span>
               </div>
 
               {/* EMAIL */}
-
               <div
                 className="p-2 mb-3"
-                style={{
-                  backgroundColor: "#edf2f2",
-                }}
+                style={{ backgroundColor: "#edf2f2" }}
               >
                 <strong>
                   <i className="bi bi-envelope-fill me-1"></i>
@@ -755,26 +608,20 @@ function Profile() {
                 </strong>
 
                 <span className="float-end">
-                  {user.email ||
-                    "Not available"}
+                  {user.email || "Not available"}
                 </span>
               </div>
 
               {/* 2FA */}
-
               <Accordion>
-
                 <Accordion.Item eventKey="0">
-
                   <Accordion.Header>
                     <i className="bi bi-shield-lock-fill me-2"></i>
                     Enable 2FA
                   </Accordion.Header>
 
                   <Accordion.Body>
-
                     {!user.twoFactorAuth ? (
-
                       <>
                         {!qrCode && (
                           <Button
@@ -784,7 +631,6 @@ function Profile() {
                             disabled={loading}
                           >
                             <i className="bi bi-qr-code me-1"></i>
-
                             {loading
                               ? "Generating QR Code..."
                               : "Generate QR Code"}
@@ -793,7 +639,6 @@ function Profile() {
 
                         {qrCode && (
                           <div className="text-center">
-
                             <img
                               src={qrCode}
                               alt="Authentication QR Code"
@@ -804,31 +649,17 @@ function Profile() {
                             />
 
                             <p className="mt-2">
-                              Scan using Google
-                              Authenticator.
+                              Scan using Google Authenticator.
                             </p>
-
-                            {secret && (
-                              <div className="border rounded p-2">
-                                <strong>
-                                  Secret:
-                                </strong>
-                                <br />
-                                {secret}
-                              </div>
-                            )}
 
                             <Form
                               onSubmit={verify2FA}
                               className="mt-3"
                             >
-
                               <Form.Control
                                 type="text"
                                 value={token}
-                                onChange={
-                                  handleTokenChange
-                                }
+                                onChange={handleTokenChange}
                                 placeholder="Enter 6-digit OTP"
                                 maxLength={6}
                               />
@@ -843,52 +674,32 @@ function Profile() {
                                 }
                               >
                                 <i className="bi bi-check-circle-fill me-1"></i>
-
                                 {verifyLoading
                                   ? "Verifying..."
                                   : "Verify & Enable 2FA"}
                               </Button>
-
                             </Form>
-
                           </div>
                         )}
                       </>
-
                     ) : (
-
                       <div className="alert alert-success mb-0">
                         <i className="bi bi-check-circle-fill me-1"></i>
-                        Two-Factor Authentication
-                        is enabled.
+                        Two-Factor Authentication is enabled.
                       </div>
-
                     )}
-
                   </Accordion.Body>
-
                 </Accordion.Item>
-
               </Accordion>
-
             </Card.Body>
-
           </Card>
-
         </Col>
 
-        {/* ==============================
-            RIGHT SIDE
-        ============================== */}
-
+        {/* RIGHT SIDE */}
         <Col md={7}>
-
           <Card>
-
             <Card.Body>
-
               {/* SEARCH */}
-
               <div
                 className="text-center mb-2"
                 style={{
@@ -896,20 +707,15 @@ function Profile() {
                   padding: "4px",
                 }}
               >
-
                 <h3 className="mb-0">
                   <i className="bi bi-search me-2"></i>
                   Search Users
                 </h3>
-
               </div>
 
               <Form onSubmit={searchUsers}>
-
                 <Row>
-
                   <Col>
-
                     <Form.Control
                       type="text"
                       placeholder="Search by username"
@@ -918,48 +724,35 @@ function Profile() {
                         setSearch(e.target.value)
                       }
                     />
-
                   </Col>
 
                   <Col xs="auto">
-
                     <Button
                       type="submit"
                       variant="primary"
                       disabled={searchLoading}
                     >
                       <i className="bi bi-search me-1"></i>
-
                       {searchLoading
                         ? "Searching..."
                         : "Search"}
                     </Button>
-
                   </Col>
-
                 </Row>
-
               </Form>
 
               {/* SEARCH RESULTS */}
-
               <div className="mt-3">
-
                 {searchResults.map((person) => (
-
                   <div
                     key={person._id}
                     className="border-bottom p-2 d-flex justify-content-between align-items-center"
                   >
-
                     <div className="d-flex align-items-center">
-
                       <Image
-                        src={
+                        src={getImageUrl(
                           person.profilePicture
-                            ? `http://localhost:5000${person.profilePicture}`
-                            : "https://via.placeholder.com/40"
-                        }
+                        )}
                         roundedCircle
                         style={{
                           width: "40px",
@@ -973,14 +766,10 @@ function Profile() {
                         }}
                       />
 
-                      <span>
-                        {person.username}
-                      </span>
-
+                      <span>{person.username}</span>
                     </div>
 
                     <div>
-
                       <Button
                         variant="success"
                         size="sm"
@@ -1003,13 +792,9 @@ function Profile() {
                         <i className="bi bi-chat-dots-fill me-1"></i>
                         Chat
                       </Button>
-
                     </div>
-
                   </div>
-
                 ))}
-
               </div>
 
               {!searchLoading &&
@@ -1022,16 +807,10 @@ function Profile() {
                   </p>
                 )}
 
-              {/* ==============================
-                  FOLLOWERS / FOLLOWING
-              ============================== */}
-
+              {/* FOLLOWERS / FOLLOWING */}
               <Row className="mt-3">
-
                 {/* FOLLOWERS */}
-
                 <Col md={6}>
-
                   <div
                     className="text-center"
                     style={{
@@ -1039,7 +818,6 @@ function Profile() {
                       padding: "7px",
                     }}
                   >
-
                     <strong>
                       <i className="bi bi-people-fill me-1"></i>
                       Followers{" "}
@@ -1047,29 +825,20 @@ function Profile() {
                         {followers.length}
                       </span>
                     </strong>
-
                   </div>
 
-                  {followers.map(
-                    (person, index) => (
-
-                      <div
-                        key={
-                          person._id || index
-                        }
-                        className="border rounded p-2 mt-1"
-                      >
-
-                        <span>
-                          {person.username ||
-                            person._id ||
-                            "User"}
-                        </span>
-
-                      </div>
-
-                    )
-                  )}
+                  {followers.map((person, index) => (
+                    <div
+                      key={person._id || index}
+                      className="border rounded p-2 mt-1"
+                    >
+                      <span>
+                        {person.username ||
+                          person._id ||
+                          "User"}
+                      </span>
+                    </div>
+                  ))}
 
                   {followers.length === 0 && (
                     <p className="text-muted text-center mt-2">
@@ -1077,13 +846,10 @@ function Profile() {
                       No followers
                     </p>
                   )}
-
                 </Col>
 
                 {/* FOLLOWING */}
-
                 <Col md={6}>
-
                   <div
                     className="text-center"
                     style={{
@@ -1091,7 +857,6 @@ function Profile() {
                       padding: "7px",
                     }}
                   >
-
                     <strong>
                       <i className="bi bi-person-check-fill me-1"></i>
                       Following{" "}
@@ -1099,42 +864,31 @@ function Profile() {
                         {following.length}
                       </span>
                     </strong>
-
                   </div>
 
-                  {following.map(
-                    (person, index) => (
+                  {following.map((person, index) => (
+                    <div
+                      key={person._id || index}
+                      className="border rounded p-2 mt-1 d-flex justify-content-between align-items-center"
+                    >
+                      <span>
+                        {person.username ||
+                          person._id ||
+                          "User"}
+                      </span>
 
-                      <div
-                        key={
-                          person._id || index
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() =>
+                          unfollowUser(person._id)
                         }
-                        className="border rounded p-2 mt-1 d-flex justify-content-between align-items-center"
                       >
-
-                        <span>
-                          {person.username ||
-                            person._id ||
-                            "User"}
-                        </span>
-
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() =>
-                            unfollowUser(
-                              person._id
-                            )
-                          }
-                        >
-                          <i className="bi bi-person-dash-fill me-1"></i>
-                          Unfollow
-                        </Button>
-
-                      </div>
-
-                    )
-                  )}
+                        <i className="bi bi-person-dash-fill me-1"></i>
+                        Unfollow
+                      </Button>
+                    </div>
+                  ))}
 
                   {following.length === 0 && (
                     <p className="text-muted text-center mt-2">
@@ -1142,15 +896,10 @@ function Profile() {
                       No following users
                     </p>
                   )}
-
                 </Col>
-
               </Row>
 
-              {/* ==============================
-                  YOUR POSTS
-              ============================== */}
-
+              {/* YOUR POSTS */}
               <hr className="mt-4" />
 
               <h3 className="text-center mb-3">
@@ -1160,37 +909,27 @@ function Profile() {
 
               {postsLoading && <Loader />}
 
-              {!postsLoading &&
-                myPosts.length === 0 && (
-                  <div className="text-center text-muted mt-3">
-                    <p>
-                      <i className="bi bi-inbox me-1"></i>
-                      You have not created any
-                      posts yet.
-                    </p>
-                  </div>
-                )}
+              {!postsLoading && myPosts.length === 0 && (
+                <div className="text-center text-muted mt-3">
+                  <p>
+                    <i className="bi bi-inbox me-1"></i>
+                    You have not created any posts yet.
+                  </p>
+                </div>
+              )}
 
-              {!postsLoading &&
-                myPosts.length > 0 && (
-                  <PostList
-                    posts={myPosts}
-                    fetchPosts={fetchMyPosts}
-                  />
-                )}
-
+              {!postsLoading && myPosts.length > 0 && (
+                <PostList
+                  posts={myPosts}
+                  fetchPosts={fetchMyPosts}
+                />
+              )}
             </Card.Body>
-
           </Card>
-
         </Col>
-
       </Row>
 
-      {/* ==============================
-          MESSAGES
-      ============================== */}
-
+      {/* MESSAGES */}
       {message && (
         <div className="alert alert-success mt-3">
           <i className="bi bi-check-circle-fill me-1"></i>
@@ -1205,14 +944,9 @@ function Profile() {
         </div>
       )}
 
-      {/* ==============================
-          LOGOUT
-      ============================== */}
-
+      {/* LOGOUT */}
       <Row className="justify-content-center">
-
         <Col md={5}>
-
           <Button
             onClick={logoutHandler}
             variant="danger"
@@ -1221,11 +955,8 @@ function Profile() {
             <i className="bi bi-box-arrow-right me-1"></i>
             Logout
           </Button>
-
         </Col>
-
       </Row>
-
     </Container>
   );
 }

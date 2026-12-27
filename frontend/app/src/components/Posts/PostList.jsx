@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import {
   Card,
@@ -12,6 +13,7 @@ import "bootstrap-icons/font/bootstrap-icons.css";
 
 import Loader from "../Loader";
 import Message from "../Message";
+import API_BASE_URL from "../../config/api";
 
 function PostList({ posts, fetchPosts }) {
   const navigate = useNavigate();
@@ -25,6 +27,14 @@ function PostList({ posts, fetchPosts }) {
   const userInfo = JSON.parse(
     localStorage.getItem("userInfo") || "{}"
   );
+
+  const getImageUrl = (image) => {
+    if (!image) return "https://via.placeholder.com/40";
+
+    return image.startsWith("http")
+      ? image
+      : `${API_BASE_URL}${image}`;
+  };
 
   const handleClose = () => {
     setMessage("");
@@ -42,7 +52,7 @@ function PostList({ posts, fetchPosts }) {
       };
 
       await axios.put(
-        `http://localhost:5000/api/posts/${postId}/like`,
+        `${API_BASE_URL}/api/posts/${postId}/like`,
         {},
         config
       );
@@ -79,7 +89,7 @@ function PostList({ posts, fetchPosts }) {
       };
 
       await axios.post(
-        `http://localhost:5000/api/posts/${postId}/comments`,
+        `${API_BASE_URL}/api/posts/${postId}/comments`,
         {
           content: commentContent[postId],
         },
@@ -124,7 +134,7 @@ function PostList({ posts, fetchPosts }) {
       };
 
       await axios.delete(
-        `http://localhost:5000/api/posts/${postId}`,
+        `${API_BASE_URL}/api/posts/${postId}`,
         config
       );
 
@@ -141,10 +151,7 @@ function PostList({ posts, fetchPosts }) {
   };
 
   // DELETE COMMENT
-  const deleteCommentHandler = async (
-    postId,
-    commentId
-  ) => {
+  const deleteCommentHandler = async (postId, commentId) => {
     try {
       setError("");
 
@@ -155,7 +162,7 @@ function PostList({ posts, fetchPosts }) {
       };
 
       await axios.delete(
-        `http://localhost:5000/api/posts/${postId}/comments/${commentId}`,
+        `${API_BASE_URL}/api/posts/${postId}/comments/${commentId}`,
         config
       );
 
@@ -181,7 +188,7 @@ function PostList({ posts, fetchPosts }) {
       };
 
       const { data } = await axios.post(
-        "http://localhost:5000/api/chat",
+        `${API_BASE_URL}/api/chat`,
         { userId },
         config
       );
@@ -209,8 +216,6 @@ function PostList({ posts, fetchPosts }) {
     <>
       {loading && <Loader />}
 
-      {/* ERROR MESSAGE */}
-
       {error && (
         <Message
           variant="danger"
@@ -219,8 +224,6 @@ function PostList({ posts, fetchPosts }) {
           {error}
         </Message>
       )}
-
-      {/* SUCCESS MESSAGE */}
 
       {message && (
         <Message
@@ -231,8 +234,6 @@ function PostList({ posts, fetchPosts }) {
         </Message>
       )}
 
-      {/* POSTS */}
-
       {posts?.map((post) => (
         <Card
           key={post._id}
@@ -240,24 +241,12 @@ function PostList({ posts, fetchPosts }) {
         >
           <Card.Body>
 
-            {/* USER DETAILS */}
-
             <div className="d-flex justify-content-between align-items-center mb-2">
-
               <div className="d-flex align-items-center">
 
-                {/* PROFILE IMAGE */}
-
                 <img
-                  src={
-                    post.user?.profilePicture
-                      ? `http://localhost:5000${post.user.profilePicture}`
-                      : "https://via.placeholder.com/40"
-                  }
-                  alt={
-                    post.user?.username ||
-                    "User"
-                  }
+                  src={getImageUrl(post.user?.profilePicture)}
+                  alt={post.user?.username || "User"}
                   className="rounded-circle me-2"
                   style={{
                     width: "40px",
@@ -266,40 +255,27 @@ function PostList({ posts, fetchPosts }) {
                   }}
                 />
 
-                {/* USERNAME */}
-
                 <strong>
-                  {post.user?.username ||
-                    "User"}
+                  {post.user?.username || "User"}
                 </strong>
 
-                {/* CHAT BUTTON */}
-
-                {post.user?._id !==
-                  userInfo._id && (
+                {post.user?._id !== userInfo._id && (
                   <Button
                     variant="light"
                     size="sm"
                     className="ms-2 border"
                     onClick={() =>
-                      startChatHandler(
-                        post.user._id
-                      )
+                      startChatHandler(post.user._id)
                     }
                   >
                     <i className="bi bi-chat-dots-fill me-1"></i>
                     Chat
                   </Button>
                 )}
-
               </div>
 
-              {/* DELETE MENU */}
-
-              {userInfo._id ===
-                post.user?._id && (
+              {userInfo._id === post.user?._id && (
                 <Dropdown>
-
                   <Dropdown.Toggle
                     variant="light"
                     size="sm"
@@ -309,54 +285,32 @@ function PostList({ posts, fetchPosts }) {
                   </Dropdown.Toggle>
 
                   <Dropdown.Menu>
-
                     <Dropdown.Item
                       className="text-danger"
                       onClick={() =>
-                        deletePostHandler(
-                          post._id
-                        )
+                        deletePostHandler(post._id)
                       }
                     >
                       <i className="bi bi-trash-fill me-2"></i>
                       Delete
                     </Dropdown.Item>
-
                   </Dropdown.Menu>
-
                 </Dropdown>
               )}
-
             </div>
-
-            {/* POST CONTENT */}
 
             <Card.Text className="mb-2">
               {post.content}
             </Card.Text>
 
-            {/* POST DATE */}
-
             <div className="text-muted small mb-3">
-              Posted at :{" "}
-              {formatDate(
-                post.createdAt
-              )}
+              Posted at : {formatDate(post.createdAt)}
             </div>
-
-            {/* POST IMAGE */}
 
             {post.image && (
               <div className="text-center mb-3">
-
                 <img
-                  src={
-                    post.image.startsWith(
-                      "http"
-                    )
-                      ? post.image
-                      : `http://localhost:5000${post.image}`
-                  }
+                  src={getImageUrl(post.image)}
                   alt="Post"
                   style={{
                     maxWidth: "100%",
@@ -364,16 +318,10 @@ function PostList({ posts, fetchPosts }) {
                     objectFit: "contain",
                   }}
                 />
-
               </div>
             )}
 
-            {/* LIKE AND COMMENT */}
-
             <div className="d-flex gap-2 mt-2">
-
-              {/* LIKE */}
-
               <Button
                 variant={
                   likedPosts[post._id]
@@ -382,19 +330,12 @@ function PostList({ posts, fetchPosts }) {
                 }
                 size="sm"
                 onClick={() =>
-                  submitLikeHandler(
-                    post._id
-                  )
+                  submitLikeHandler(post._id)
                 }
               >
                 <i className="bi bi-hand-thumbs-up-fill me-1"></i>
-
-                Like (
-                {post.likes?.length || 0}
-                )
+                Like ({post.likes?.length || 0})
               </Button>
-
-              {/* COMMENT */}
 
               <Button
                 variant="outline-secondary"
@@ -403,46 +344,28 @@ function PostList({ posts, fetchPosts }) {
                 data-bs-target={`#comments-${post._id}`}
               >
                 <i className="bi bi-chat-fill me-1"></i>
-
-                Comment (
-                {post.comments?.length || 0}
-                )
+                Comment ({post.comments?.length || 0})
               </Button>
-
             </div>
-
-            {/* COMMENTS */}
 
             <div
               id={`comments-${post._id}`}
               className="collapse mt-3"
             >
-
-              {/* COMMENT FORM */}
-
               <Form
                 onSubmit={(e) => {
                   e.preventDefault();
-
-                  submitCommentHandler(
-                    post._id
-                  );
+                  submitCommentHandler(post._id);
                 }}
               >
-
                 <Form.Control
                   type="text"
                   placeholder="Write a comment..."
-                  value={
-                    commentContent[
-                      post._id
-                    ] || ""
-                  }
+                  value={commentContent[post._id] || ""}
                   onChange={(e) =>
                     setCommentContent({
                       ...commentContent,
-                      [post._id]:
-                        e.target.value,
+                      [post._id]: e.target.value,
                     })
                   }
                 />
@@ -455,67 +378,42 @@ function PostList({ posts, fetchPosts }) {
                   <i className="bi bi-send-fill me-1"></i>
                   Submit Comment
                 </Button>
-
               </Form>
 
-              {/* COMMENT LIST */}
-
               <div className="mt-3">
-
-                {post.comments?.map(
-                  (comment) => (
-
-                    <div
-                      key={comment._id}
-                      className="d-flex justify-content-between mb-2"
-                    >
-
-                      <div>
-
-                        <strong>
-                          <i className="bi bi-person-fill me-1"></i>
-
-                          {comment.user
-                            ?.username ||
-                            "User"}
-                        </strong>
-
-                        {" "}
-
-                        {comment.content}
-
-                      </div>
-
-                      {/* DELETE COMMENT */}
-
-                      {(userInfo._id ===
-                        comment.user?._id ||
-                        userInfo._id ===
-                          post.user?._id) && (
-
-                        <Button
-                          variant="link"
-                          size="sm"
-                          className="text-danger p-0"
-                          onClick={() =>
-                            deleteCommentHandler(
-                              post._id,
-                              comment._id
-                            )
-                          }
-                        >
-                          <i className="bi bi-trash-fill"></i>
-                        </Button>
-
-                      )}
-
+                {post.comments?.map((comment) => (
+                  <div
+                    key={comment._id}
+                    className="d-flex justify-content-between mb-2"
+                  >
+                    <div>
+                      <strong>
+                        <i className="bi bi-person-fill me-1"></i>
+                        {comment.user?.username || "User"}
+                      </strong>
+                      {" "}
+                      {comment.content}
                     </div>
 
-                  )
-                )}
-
+                    {(userInfo._id === comment.user?._id ||
+                      userInfo._id === post.user?._id) && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="text-danger p-0"
+                        onClick={() =>
+                          deleteCommentHandler(
+                            post._id,
+                            comment._id
+                          )
+                        }
+                      >
+                        <i className="bi bi-trash-fill"></i>
+                      </Button>
+                    )}
+                  </div>
+                ))}
               </div>
-
             </div>
 
           </Card.Body>

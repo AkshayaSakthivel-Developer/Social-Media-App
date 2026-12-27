@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { ListGroup, Button, Image } from "react-bootstrap";
 import axios from "axios";
@@ -5,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 
 import Loader from "../Loader";
 import Message from "../Message";
+import API_BASE_URL from "../../config/api";
 
 function ChatList() {
   const navigate = useNavigate();
@@ -13,18 +15,12 @@ function ChatList() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // ==============================
   // GET USER INFO
-  // ==============================
-
   const userInfo = JSON.parse(
     localStorage.getItem("userInfo") || "null"
   );
 
-  // ==============================
   // FETCH CHATS
-  // ==============================
-
   const fetchChats = async () => {
     if (!userInfo || !userInfo.token) {
       navigate("/login");
@@ -42,7 +38,7 @@ function ChatList() {
       };
 
       const { data } = await axios.get(
-        "http://localhost:5000/api/chat",
+        `${API_BASE_URL}/api/chat`,
         config
       );
 
@@ -71,38 +67,30 @@ function ChatList() {
     }
   };
 
-  // ==============================
   // LOAD CHATS
-  // ==============================
-
   useEffect(() => {
     fetchChats();
   }, []);
 
-  // ==============================
   // OPEN CHAT
-  // ==============================
-
   const openChat = (chatId) => {
     navigate(`/chat/${chatId}`);
   };
 
-  // ==============================
   // PROFILE IMAGE
-  // ==============================
-
   const getProfileImage = (person) => {
     if (person?.profilePicture) {
-      return `http://localhost:5000${person.profilePicture}`;
+      if (person.profilePicture.startsWith("http")) {
+        return person.profilePicture;
+      }
+
+      return `${API_BASE_URL}${person.profilePicture}`;
     }
 
     return "https://via.placeholder.com/40";
   };
 
-  // ==============================
   // RENDER
-  // ==============================
-
   return (
     <div className="p-3">
 
@@ -123,11 +111,9 @@ function ChatList() {
       </div>
 
       {/* LOADING */}
-
       {loading && <Loader />}
 
       {/* ERROR */}
-
       {error && (
         <Message variant="danger">
           {error}
@@ -135,7 +121,6 @@ function ChatList() {
       )}
 
       {/* CHAT LIST */}
-
       {!loading && !error && (
         <>
           {chats.length > 0 ? (
@@ -154,9 +139,7 @@ function ChatList() {
                   <ListGroup.Item
                     key={chat._id}
                     action
-                    onClick={() =>
-                      openChat(chat._id)
-                    }
+                    onClick={() => openChat(chat._id)}
                     className="d-flex justify-content-between align-items-center"
                   >
 
@@ -165,8 +148,7 @@ function ChatList() {
                       <Image
                         src={getProfileImage(otherUser)}
                         alt={
-                          otherUser?.username ||
-                          "User"
+                          otherUser?.username || "User"
                         }
                         roundedCircle
                         style={{
@@ -185,16 +167,14 @@ function ChatList() {
                         <strong>
                           {chat.isGroupChat
                             ? chat.chatName
-                            : otherUser?.username ||
-                              "User"}
+                            : otherUser?.username || "User"}
                         </strong>
 
                         {chat.latestMessage && (
                           <div>
                             <small className="text-muted">
 
-                              {chat.latestMessage
-                                .sender?.username
+                              {chat.latestMessage.sender?.username
                                 ? `${chat.latestMessage.sender.username}: `
                                 : ""}
 

@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import {
   Form,
@@ -10,6 +11,7 @@ import {
 } from "react-bootstrap";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
+import API_BASE_URL from "../../config/api";
 
 function Login() {
   const navigate = useNavigate();
@@ -127,17 +129,13 @@ function Login() {
     }
 
     // OTP validation
-    // OTP is optional here because only 2FA-enabled users need it.
-    if (
-      formValues.token &&
-      formValues.token.length !== 6
-    ) {
+    // OTP is optional for users without 2FA.
+    if (formValues.token && formValues.token.length !== 6) {
       errors.token = "OTP must be 6 digits";
     }
 
     setFormErrors(errors);
 
-    // Stop if there are validation errors
     if (Object.values(errors).some((err) => err !== "")) {
       setError("Please fill out the form correctly.");
       return;
@@ -156,7 +154,7 @@ function Login() {
 
       // Login API
       const { data } = await axios.post(
-        "http://localhost:5000/api/auth/login",
+        `${API_BASE_URL}/api/auth/login`,
         {
           email: formValues.email,
           password: formValues.password,
@@ -177,6 +175,7 @@ function Login() {
 
       // Go to requested page
       navigate(redirect);
+
     } catch (err) {
       console.error("Login Error:", err);
 
@@ -184,6 +183,7 @@ function Login() {
         err.response?.data?.message ||
           "Login failed. Please check your email and password."
       );
+
     } finally {
       setLoading(false);
     }
@@ -235,9 +235,7 @@ function Login() {
                     value={formValues.email}
                     placeholder="Enter email"
                     isInvalid={!!formErrors.email}
-                    className={getValidationClass(
-                      "email"
-                    )}
+                    className={getValidationClass("email")}
                     onChange={handleChange}
                   />
 
@@ -261,9 +259,7 @@ function Login() {
                       value={formValues.password}
                       placeholder="Enter password"
                       isInvalid={!!formErrors.password}
-                      className={getValidationClass(
-                        "password"
-                      )}
+                      className={getValidationClass("password")}
                       onChange={handleChange}
                     />
 
@@ -298,9 +294,7 @@ function Login() {
                     value={formValues.token}
                     placeholder="Enter your OTP"
                     isInvalid={!!formErrors.token}
-                    className={getValidationClass(
-                      "token"
-                    )}
+                    className={getValidationClass("token")}
                     onChange={handleChange}
                     maxLength={6}
                     inputMode="numeric"
@@ -323,9 +317,7 @@ function Login() {
                   className="w-100"
                   disabled={loading}
                 >
-                  {loading
-                    ? "Logging in..."
-                    : "Login"}
+                  {loading ? "Logging in..." : "Login"}
                 </Button>
               </Form>
 
@@ -333,9 +325,7 @@ function Login() {
               <Row className="py-3">
                 <Col>
                   New User?{" "}
-                  <Link
-                    to={`/signup?redirect=${redirect}`}
-                  >
+                  <Link to={`/signup?redirect=${redirect}`}>
                     Sign Up
                   </Link>
                 </Col>
